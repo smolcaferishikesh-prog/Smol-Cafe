@@ -15,6 +15,7 @@ import { KitchenTicketCard } from "./KitchenTicketCard";
 import { EtaAccuracyReview } from "./EtaAccuracyReview";
 import { KitchenMenuManager } from "./KitchenMenuManager";
 import { KitchenCookbookView } from "./KitchenCookbookView";
+import { PushNotificationToggle } from "@/components/common/PushNotificationToggle";
 import {
   Bell,
   BellOff,
@@ -702,6 +703,8 @@ export const KitchenBoardView: React.FC<KitchenBoardViewProps> = ({ initialOrder
             </div>
 
             {/* Refresh */}
+            <PushNotificationToggle role="kitchen" />
+
             <button
               onClick={() => void refreshOrders(true)}
               className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-[#C9AE8B]/50 dark:border-stone-700 bg-[#FAF4EB] dark:bg-[#241F1C] text-[#725039] dark:text-[#C9AE8B] transition cursor-pointer shrink-0 shadow-xs"

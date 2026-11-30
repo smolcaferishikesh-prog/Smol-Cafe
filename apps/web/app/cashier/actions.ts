@@ -6,6 +6,7 @@ import { requireStaffAuth } from "@/lib/auth/rbac";
 import { isBeverageItem, isComboWithFoodItem } from "@/lib/station-utils";
 import { broadcastSyncEvent } from "@/lib/sync-events";
 import { safeUpdateOrderWithInstructions, extractOrderInstructions } from "@/lib/order-instructions";
+import { sendPushToRole } from "@/lib/push";
 import type { OrderStatus } from "@smol-cafe/db";
 
 export interface DeliveryOrderItem {
@@ -565,7 +566,7 @@ export async function confirmCashierOrderAction(
     // 1. Fetch current order with totals and items
     const { data: currentOrder } = await supabase
       .from("orders")
-      .select("id, order_no, table_session_id, total_snapshot, subtotal_snapshot, tax_snapshot, payment_status, status, accepted_at")
+      .select("id, order_no, table_session_id, total_snapshot, subtotal_snapshot, tax_snapshot, payment_status, status, accepted_at, customer_name")
       .eq("id", orderId)
       .single();
 
@@ -736,6 +737,59 @@ export async function confirmCashierOrderAction(
         : stationTarget === "BARISTA"
         ? "Barista Desk"
         : "Kitchen & Barista";
+
+    // Trigger non-blocking background Web Push notifications to Kitchen / Barista
+    void (async () => {
+      try {
+        let tableLabel = "01";
+        if (sessionId) {
+          const { data: sess } = await supabase
+            .from("table_sessions")
+            .select("table_id")
+            .eq("id", sessionId)
+            .maybeSingle();
+          if (sess?.table_id) {
+            const { data: tbl } = await supabase
+              .from("dining_tables")
+              .select("label")
+              .eq("id", sess.table_id)
+              .maybeSingle();
+            if (tbl?.label) tableLabel = tbl.label;
+          }
+        }
+
+        const { data: orderItemsForPush } = await supabase
+          .from("order_items")
+          .select("name_snapshot")
+          .eq("order_id", orderId);
+
+        const itemsList = orderItemsForPush || [];
+        const hasFood = itemsList.some((i) => !isBeverageItem(i.name_snapshot) || isComboWithFoodItem(i.name_snapshot));
+        const hasDrinks = itemsList.some((i) => isBeverageItem(i.name_snapshot));
+        const customerName = (currentOrder as { customer_name?: string | null } | null)?.customer_name?.trim();
+        const customerPrefix = customerName ? `${customerName} • ` : "";
+
+        if (stationTarget === "KITCHEN" || (stationTarget === "ALL" && (hasFood || itemsList.length === 0))) {
+          await sendPushToRole("kitchen", {
+            title: `Kitchen Ticket #${currentOrder?.order_no || ""} • Table ${tableLabel}`,
+            body: `${customerPrefix}Dispatched by ${staffName}`,
+            url: "/kitchen",
+            tag: `smol-kds-${orderId}`,
+          });
+        }
+
+        if (stationTarget === "BARISTA" || (stationTarget === "ALL" && hasDrinks)) {
+          await sendPushToRole("barista", {
+            title: `Barista Ticket #${currentOrder?.order_no || ""} • Table ${tableLabel}`,
+            body: `${customerPrefix}Dispatched by ${staffName}`,
+            url: "/barista",
+            tag: `smol-barista-${orderId}`,
+          });
+        }
+      } catch (pushErr) {
+        console.warn("[push] Non-blocking dispatch notification error:", pushErr);
+      }
+    })();
 
     return {
       success: true,

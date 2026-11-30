@@ -17,6 +17,8 @@ import {
   safeUpdateOrderWithInstructions,
   extractOrderInstructions,
 } from "@/lib/order-instructions";
+import { sendPushToRole } from "@/lib/push";
+import { isBeverageItem, isComboWithFoodItem } from "@/lib/station-utils";
 
 export interface PlaceOrderItemInput {
   menu_item_id: string;
@@ -608,6 +610,41 @@ export async function placePaidOrderAction(
       }
     } catch (err) {
       console.warn("Failed to mark status on order:", err);
+    }
+
+    // Trigger non-blocking background Web Push notifications for staff
+    const resolvedTable = tableLabel || result.tableLabel || "01";
+    const totalQty = items.reduce((sum, it) => sum + (it.qty || 1), 0);
+    const customerPrefix = finalGuestName?.trim() ? `${finalGuestName.trim()} • ` : "";
+
+    void sendPushToRole("cashier", {
+      title: `New Order #${result.orderNo || ""} • Table ${resolvedTable}`,
+      body: `${customerPrefix}${totalQty} item(s) • ${isCashierPayment ? "Pay at Cashier" : "Paid Online"}`,
+      url: "/cashier",
+      tag: `smol-order-${result.orderId}`,
+    }).catch(() => {});
+
+    if (!isCashierPayment) {
+      const hasFood = items.some((it) => !isBeverageItem(it.name || "") || isComboWithFoodItem(it.name || ""));
+      const hasDrinks = items.some((it) => isBeverageItem(it.name || ""));
+
+      if (hasFood) {
+        void sendPushToRole("kitchen", {
+          title: `Kitchen Ticket #${result.orderNo || ""} • Table ${resolvedTable}`,
+          body: `${customerPrefix}${totalQty} item(s) ready to prepare`,
+          url: "/kitchen",
+          tag: `smol-kds-${result.orderId}`,
+        }).catch(() => {});
+      }
+
+      if (hasDrinks) {
+        void sendPushToRole("barista", {
+          title: `Barista Ticket #${result.orderNo || ""} • Table ${resolvedTable}`,
+          body: `${customerPrefix}New beverage order`,
+          url: "/barista",
+          tag: `smol-barista-${result.orderId}`,
+        }).catch(() => {});
+      }
     }
   }
 
