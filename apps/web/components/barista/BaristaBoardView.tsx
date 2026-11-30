@@ -26,6 +26,7 @@ import {
 import { useSupabaseRealtime } from "@/hooks/useSupabaseRealtime";
 import { broadcastSyncEvent, subscribeToSyncEvents } from "@/lib/sync-events";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
+import { PushNotificationToggle } from "@/components/common/PushNotificationToggle";
 import { soundManager } from "@/lib/sound";
 import { generateSafeUuid } from "@/lib/uuid";
 
@@ -633,6 +634,8 @@ export const BaristaBoardView: React.FC<BaristaBoardViewProps> = ({ initialOrder
             </button>
 
             {/* Refresh */}
+            <PushNotificationToggle role="barista" />
+
             <button
               onClick={() => void refreshOrders(true)}
               className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-[#C9AE8B]/40 dark:border-white/10 bg-[#FAF4EB] dark:bg-[#1D1815] text-[#725039] dark:text-[#C9AE8B] hover:text-[#241F1C] transition cursor-pointer shrink-0"

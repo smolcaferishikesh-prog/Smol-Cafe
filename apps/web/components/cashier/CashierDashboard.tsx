@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { PushNotificationToggle } from "@/components/common/PushNotificationToggle";
 import type { ActiveCashierTable } from "@/app/bill/actions";
 import {
   fetchActiveCashierTablesAction,
@@ -741,6 +742,7 @@ export const CashierDashboard: React.FC<CashierDashboardProps> = ({
 
           {/* Controls Right */}
           <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+            <PushNotificationToggle role="cashier" />
             <button
               type="button"
               onClick={() => refreshData()}
