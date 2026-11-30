@@ -70,6 +70,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       );
 
       if (res.success) {
+        if (typeof window !== "undefined") {
+          if (displayName.trim()) {
+            localStorage.setItem("smol_guest_name", displayName.trim());
+          }
+          if (authMode === "phone" && destination.trim()) {
+            localStorage.setItem("smol_guest_phone", destination.trim());
+          }
+        }
         if (onSuccess) onSuccess();
         onClose();
       } else {

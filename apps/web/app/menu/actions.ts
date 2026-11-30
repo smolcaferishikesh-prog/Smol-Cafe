@@ -133,7 +133,8 @@ export async function placeOrderAction(
 
   const supabase = createAdminClient();
   let profileId: string | null = null;
-  const cleanPhone = normalizePhoneNumber(session.guestPhone);
+  let cleanPhone = normalizePhoneNumber(session.guestPhone);
+  let resolvedCustomerName: string | null = session.guestName?.trim() || null;
 
   try {
     const userClient = await createClient();
@@ -143,6 +144,27 @@ export async function placeOrderAction(
     );
     const { data: authUser } = await Promise.race([authPromise, timeoutPromise]);
     profileId = authUser?.user?.id || null;
+    if (profileId && (!resolvedCustomerName || !cleanPhone)) {
+      const { data: authProf } = await supabase
+        .from("profiles")
+        .select("display_name, phone")
+        .eq("id", profileId)
+        .maybeSingle();
+      if (authProf) {
+        if (!resolvedCustomerName && authProf.display_name) {
+          resolvedCustomerName = authProf.display_name.trim() || null;
+        }
+        if (!cleanPhone && authProf.phone) {
+          cleanPhone = normalizePhoneNumber(authProf.phone);
+        }
+      }
+      if (!resolvedCustomerName && authUser?.user?.user_metadata?.full_name) {
+        resolvedCustomerName = String(authUser.user.user_metadata.full_name).trim() || null;
+      }
+      if (!cleanPhone && authUser?.user?.phone) {
+        cleanPhone = normalizePhoneNumber(authUser.user.phone);
+      }
+    }
   } catch {
     profileId = null;
   }
@@ -152,19 +174,22 @@ export async function placeOrderAction(
     const phoneUuid = getPhoneUuid(cleanPhone);
     const { data: existingProf } = await supabase
       .from("profiles")
-      .select("id")
+      .select("id, display_name")
       .eq("phone", cleanPhone)
       .maybeSingle();
 
     if (existingProf?.id) {
       profileId = existingProf.id;
+      if (!resolvedCustomerName && existingProf.display_name) {
+        resolvedCustomerName = existingProf.display_name.trim() || null;
+      }
     } else {
       profileId = phoneUuid;
       try {
         await supabase.from("profiles").upsert(
           {
             id: profileId,
-            display_name: session.guestName || `Guest (${cleanPhone.slice(-4)})`,
+            display_name: resolvedCustomerName || `Guest (${cleanPhone.slice(-4)})`,
             phone: cleanPhone,
             updated_at: new Date().toISOString(),
           },
@@ -175,6 +200,8 @@ export async function placeOrderAction(
       }
     }
   }
+
+  const resolvedCustomerPhone: string | null = cleanPhone || null;
 
   try {
     const effectiveIdempotencyKey =
@@ -189,30 +216,35 @@ export async function placeOrderAction(
       data: { itemCount: items.length, rewardId, guestPhone: cleanPhone },
     });
 
-    // 3. Call submit_order PostgreSQL function (with 6 parameters to resolve ambiguity)
-    let { data: rpcResult, error: rpcError } = await supabase.rpc("submit_order", {
+    // 3. Call submit_order PostgreSQL function (with customer details, falling back to 6-arg signature if migration not yet applied)
+    const baseRpcPayload = {
       p_location_id: session.locationId,
       p_table_session_id: session.sessionId,
       p_idempotency_key: effectiveIdempotencyKey,
       p_items: items,
       p_reward_id: rewardId || null,
       p_profile_id: profileId || null,
+    };
+
+    let { data: rpcResult, error: rpcError } = await supabase.rpc("submit_order", {
+      ...baseRpcPayload,
+      p_customer_name: resolvedCustomerName,
+      p_customer_phone: resolvedCustomerPhone,
     });
 
     if (rpcError) {
-      // Retry once after brief 150ms backoff for transient lock under high concurrency
-      await new Promise((resolve) => setTimeout(resolve, 150));
-      const retryCall = await supabase.rpc("submit_order", {
-        p_location_id: session.locationId,
-        p_table_session_id: session.sessionId,
-        p_idempotency_key: effectiveIdempotencyKey,
-        p_items: items,
-        p_reward_id: rewardId || null,
-        p_profile_id: profileId || null,
-      });
-      if (!retryCall.error && retryCall.data) {
-        rpcResult = retryCall.data;
+      // Fallback to 6-arg submit_order if DB migration hasn't been applied yet, or retry on transient lock
+      const legacyRetry = await supabase.rpc("submit_order", baseRpcPayload);
+      if (!legacyRetry.error && legacyRetry.data) {
+        rpcResult = legacyRetry.data;
         rpcError = null;
+      } else {
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        const retryCall = await supabase.rpc("submit_order", baseRpcPayload);
+        if (!retryCall.error && retryCall.data) {
+          rpcResult = retryCall.data;
+          rpcError = null;
+        }
       }
     }
 
@@ -232,17 +264,25 @@ export async function placeOrderAction(
 
     // If session was closed, automatically start a fresh open round for this table
     if (result && !result.success && result.error === "SESSION_NOT_OPEN") {
-      const freshRes = await resolveQrToken(`table-${session.tableLabel || "01"}`, true, session.guestName, cleanPhone);
+      const freshRes = await resolveQrToken(`table-${session.tableLabel || "01"}`, true, resolvedCustomerName || session.guestName, cleanPhone);
       if (freshRes.success && freshRes.session) {
         session = freshRes.session;
-        const retry = await supabase.rpc("submit_order", {
+        const freshBasePayload = {
           p_location_id: session.locationId,
           p_table_session_id: session.sessionId,
           p_idempotency_key: effectiveIdempotencyKey,
           p_items: items,
           p_reward_id: rewardId || null,
           p_profile_id: profileId || null,
+        };
+        let retry = await supabase.rpc("submit_order", {
+          ...freshBasePayload,
+          p_customer_name: resolvedCustomerName,
+          p_customer_phone: resolvedCustomerPhone,
         });
+        if (retry.error) {
+          retry = await supabase.rpc("submit_order", freshBasePayload);
+        }
         rpcResult = retry.data;
         rpcError = retry.error;
         result = rpcResult as typeof result;
@@ -322,7 +362,7 @@ export async function placeOrderAction(
       const totalPaise = subtotalPaise + taxPaise;
 
       try {
-        await supabase.from("orders").insert({
+        const baseInsertPayload = {
           id: fallbackOrderId,
           location_id: session.locationId,
           table_session_id: session.sessionId,
@@ -338,7 +378,23 @@ export async function placeOrderAction(
           version: 1,
           created_at: now,
           updated_at: now,
+        };
+
+        let { error: fallbackInsertErr } = await supabase.from("orders").insert({
+          ...baseInsertPayload,
+          customer_name: resolvedCustomerName,
+          customer_phone: resolvedCustomerPhone,
         });
+
+        if (fallbackInsertErr) {
+          // Retry without customer_name / customer_phone in case SQL migration hasn't been applied yet
+          const retryInsert = await supabase.from("orders").insert(baseInsertPayload);
+          fallbackInsertErr = retryInsert.error;
+        }
+
+        if (fallbackInsertErr) {
+          throw new Error(fallbackInsertErr.message);
+        }
 
         if (cleanPhone) {
           recordOrderForPhone(fallbackOrderId, cleanPhone, session.guestName);
@@ -521,15 +577,28 @@ export async function placePaidOrderAction(
       const cleanPhone = normalizePhoneNumber(finalGuestPhone);
       const phoneProfileId = cleanPhone ? getPhoneUuid(cleanPhone) : null;
 
-      await supabase
+      const baseUpdatePayload = {
+        status: targetStatus,
+        customer_id: phoneProfileId || undefined,
+        submitted_at: now,
+        updated_at: now,
+      };
+
+      const { error: updateOrderErr } = await supabase
         .from("orders")
         .update({
-          status: targetStatus,
-          customer_id: phoneProfileId || undefined,
-          submitted_at: now,
-          updated_at: now,
+          ...baseUpdatePayload,
+          customer_name: finalGuestName?.trim() || undefined,
+          customer_phone: cleanPhone || undefined,
         })
         .eq("id", result.orderId);
+
+      if (updateOrderErr) {
+        await supabase
+          .from("orders")
+          .update(baseUpdatePayload)
+          .eq("id", result.orderId);
+      }
 
       if (targetStatus === "ACCEPTED") {
         await supabase

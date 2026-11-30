@@ -203,6 +203,11 @@ export const CashierOrderEditorModal: React.FC<CashierOrderEditorModalProps> = (
               <span className="font-mono text-xs font-semibold text-[#725039] dark:text-stone-400">
                 Order #{order.orderNo}
               </span>
+              {order.guestName && (
+                <span className="rounded-full border border-[#C9AE8B]/40 bg-[#FAF4EB] dark:bg-stone-800 px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#725039] dark:text-[#F3E7D3] truncate max-w-[160px]">
+                  {order.guestName}
+                </span>
+              )}
             </div>
             <h2 className="text-lg font-black text-[#241F1C] dark:text-white mt-0.5">
               Edit Order Items &amp; Instructions

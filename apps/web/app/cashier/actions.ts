@@ -6,7 +6,6 @@ import { requireStaffAuth } from "@/lib/auth/rbac";
 import { isBeverageItem, isComboWithFoodItem } from "@/lib/station-utils";
 import { broadcastSyncEvent } from "@/lib/sync-events";
 import { safeUpdateOrderWithInstructions, extractOrderInstructions } from "@/lib/order-instructions";
-import { getOrderPhoneRecord } from "@/lib/customer-phone";
 import type { OrderStatus } from "@smol-cafe/db";
 
 export interface DeliveryOrderItem {
@@ -22,7 +21,6 @@ export interface DeliveryOrder {
   orderNo: number;
   tableLabel: string;
   guestName: string;
-  guestPhone: string;
   readyAt: string | null;
   status: OrderStatus;
   totalRupees: number;
@@ -47,6 +45,7 @@ export interface PendingOrderVerification {
   tableLabel: string;
   tableId: string;
   tableSessionId: string;
+  guestName?: string | null;
   verificationCode: string;
   status: OrderStatus;
   paymentStatus?: string;
@@ -188,15 +187,27 @@ export async function fetchPendingCashierOrdersAction(): Promise<FetchPendingOrd
       .filter((it: any) => (!it.name_snapshot || it.name_snapshot === "Smol Item" || it.name_snapshot === "Artisanal Item") && it.menu_item_id)
       .map((it: any) => it.menu_item_id);
 
-    // 3. Parallelize Dining Tables & Menu Items lookup concurrently
-    const [tablesRes, dbMenuItemsRes] = await Promise.all([
+    const missingCustomerIds = relevantOrders
+      .filter((o) => !(o as { customer_name?: string | null }).customer_name && o.customer_id)
+      .map((o) => o.customer_id as string);
+
+    // 3. Parallelize Dining Tables, Menu Items & Profile display_name lookup concurrently (never select phone)
+    const [tablesRes, dbMenuItemsRes, profilesRes] = await Promise.all([
       tableIds.length > 0
         ? supabase.from("dining_tables").select("id, label").in("id", tableIds)
         : Promise.resolve({ data: [] }),
       missingNameIds.length > 0
         ? supabase.from("menu_items").select("id, name").in("id", missingNameIds)
         : Promise.resolve({ data: [] }),
+      missingCustomerIds.length > 0
+        ? supabase.from("profiles").select("id, display_name").in("id", missingCustomerIds)
+        : Promise.resolve({ data: [] }),
     ]);
+
+    const profileNameMap = new Map<string, string>();
+    for (const p of profilesRes.data || []) {
+      if (p.display_name) profileNameMap.set(p.id, p.display_name.trim());
+    }
 
     const tableLabelMap = new Map<string, { label: string; tableId: string }>();
     const tableMap = new Map<string, string>();
@@ -268,12 +279,18 @@ export async function fetchPendingCashierOrdersAction(): Promise<FetchPendingOrd
               i.itemStatus === "SUBMITTED")
         );
 
+        const resolvedGuestName =
+          (o as { customer_name?: string | null }).customer_name?.trim() ||
+          (o.customer_id ? profileNameMap.get(o.customer_id) : null) ||
+          null;
+
         return {
           id: o.id,
           orderNo: o.order_no,
           tableLabel: tableInfo?.label || "01",
           tableId: tableInfo?.tableId || "",
           tableSessionId: o.table_session_id || "",
+          guestName: resolvedGuestName,
           verificationCode: o.verification_code || "4821",
           status: o.status,
           paymentStatus: (o as unknown as { payment_status?: string }).payment_status || "PENDING",
@@ -875,6 +892,7 @@ export interface PaidHistoryItem {
 export interface PaidHistoryRecord {
   id: string;
   tableLabel: string;
+  guestName?: string | null;
   totalRupees: number;
   paymentMethod: "UPI" | "CASH" | "CARD" | "COMPLIMENTARY" | string;
   paidAt: string;
@@ -1091,6 +1109,7 @@ export async function fetchPaidCashierHistoryAction(): Promise<FetchPaidHistoryR
         return {
           id: `ORD-${o.order_no || o.id.slice(-4)}`,
           tableLabel,
+          guestName: (o as { customer_name?: string | null }).customer_name?.trim() || null,
           totalRupees: Math.round((o.total_snapshot || 0) / 100),
           paymentMethod: method,
           paidAt: o.accepted_at || o.submitted_at || o.created_at,
@@ -1203,9 +1222,10 @@ export async function fetchReadyForDeliveryOrdersAction(): Promise<{
 
     const deliveryOrders: DeliveryOrder[] = orders.map((o) => {
       const sess = o.table_session_id ? sessionInfoMap.get(o.table_session_id) : null;
-      const phoneRec = getOrderPhoneRecord(o.id);
-      const guestName = sess?.guestName || phoneRec?.guestName || "Guest";
-      const guestPhone = phoneRec?.phone || "—";
+      const guestName =
+        (o as { customer_name?: string | null }).customer_name?.trim() ||
+        sess?.guestName ||
+        "Guest";
       const totalRupees = Math.round((o.total_snapshot || 0) / 100);
 
       return {
@@ -1213,7 +1233,6 @@ export async function fetchReadyForDeliveryOrdersAction(): Promise<{
         orderNo: o.order_no || 0,
         tableLabel: sess?.label || "01",
         guestName,
-        guestPhone,
         readyAt: o.ready_at || o.updated_at || o.created_at,
         status: "READY" as OrderStatus,
         totalRupees,

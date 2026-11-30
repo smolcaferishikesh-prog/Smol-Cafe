@@ -23,6 +23,8 @@ export interface AdminOrderRecord {
   orderNo: number;
   tableLabel: string;
   zone: string;
+  customerName?: string | null;
+  customerPhone?: string | null;
   items: string[];
   itemsDetail: AdminOrderItem[];
   status: OrderStatus;
@@ -183,6 +185,25 @@ export async function fetchAdminOverviewAction(forceRefresh = false): Promise<{
     const diningTables = filterDeletedTables(tablesRes.data || []);
     const tableSessions = sessionsRes.data || [];
     const bills = billsRes.data || [];
+
+    // Fetch linked profiles for any orders missing customer_name or customer_phone
+    const customerProfileIds = Array.from(
+      new Set(
+        orders
+          .map((o) => o.customer_id)
+          .filter((id): id is string => Boolean(id))
+      )
+    );
+    const profileMap = new Map<string, { display_name?: string | null; phone?: string | null }>();
+    if (customerProfileIds.length > 0) {
+      const { data: profilesData } = await supabase
+        .from("profiles")
+        .select("id, display_name, phone")
+        .in("id", customerProfileIds);
+      for (const p of profilesData || []) {
+        profileMap.set(p.id, { display_name: p.display_name, phone: p.phone });
+      }
+    }
 
     // 2. Map dining tables & active table sessions
     const tableMap = new Map<string, string>();
@@ -461,11 +482,23 @@ export async function fetchAdminOverviewAction(forceRefresh = false): Promise<{
 
       const relativeTime = formatRelativeTime(orderDate);
 
+      const linkedProfile = o.customer_id ? profileMap.get(o.customer_id) : undefined;
+      const customerName =
+        (o as { customer_name?: string | null }).customer_name?.trim() ||
+        linkedProfile?.display_name?.trim() ||
+        null;
+      const customerPhone =
+        (o as { customer_phone?: string | null }).customer_phone?.trim() ||
+        linkedProfile?.phone?.trim() ||
+        null;
+
       mappedOrders.push({
         id: o.id,
         orderNo: o.order_no || parseInt(o.id.slice(-4), 10) || 101,
         tableLabel,
         zone: zoneInfo.zone,
+        customerName,
+        customerPhone,
         items: itemSummaries.length > 0 ? itemSummaries : ["Custom Cafe Order"],
         itemsDetail: orderItems,
         status: o.status,

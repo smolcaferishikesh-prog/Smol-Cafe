@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { X } from "lucide-react";
+import { X, User } from "lucide-react";
 import type { KitchenTicket } from "@/app/kitchen/actions";
 import type { OrderStatus } from "@smol-cafe/db";
 
@@ -124,7 +124,7 @@ export const KitchenTicketCard: React.FC<KitchenTicketCardProps> = ({ ticket, on
             <span className="font-mono text-sm font-bold text-[#725039] dark:text-stone-400 shrink-0">
               #{ticket.orderNo || ticket.id.slice(-4)}
             </span>
-            <span className="rounded-xl border border-[#B72E35]/30 bg-[#B72E35]/10 dark:bg-[#F2C84B]/10 px-2.5 py-1 font-mono text-xs font-black uppercase text-[#B72E35] dark:text-[#F2C84B] truncate">
+            <span className="rounded-xl border border-[#B72E35]/30 bg-[#B72E35]/10 dark:bg-[#F2C84B]/10 px-2.5 py-1 font-mono text-xs font-black uppercase text-[#B72E35] dark:text-[#F2C84B] whitespace-nowrap shrink-0">
               TABLE {ticket.tableLabel}
             </span>
           </div>
@@ -168,6 +168,14 @@ export const KitchenTicketCard: React.FC<KitchenTicketCardProps> = ({ ticket, on
             </span>
           </div>
         </div>
+
+        {/* Customer Name Pill (Name ONLY — no phone) */}
+        {ticket.guestName && (
+          <div className="mt-2 flex items-center gap-1.5 rounded-xl border border-[#C9AE8B]/30 dark:border-stone-800 bg-[#F3E7D3]/60 dark:bg-stone-900/70 px-2.5 py-1.5 text-xs font-mono text-[#241F1C] dark:text-[#F3E7D3]">
+            <User className="h-3.5 w-3.5 text-[#B72E35] dark:text-[#F2C84B] shrink-0" />
+            <span className="font-bold truncate">{ticket.guestName}</span>
+          </div>
+        )}
 
         {/* Special Instructions Alert (strictly food instructions only, no personal data) */}
         {ticket.instructions && (

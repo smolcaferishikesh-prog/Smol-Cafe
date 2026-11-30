@@ -698,9 +698,17 @@ export class MockSupabaseClient {
         qty: number;
       }>;
       const rewardId = params.p_reward_id as string | undefined;
-      const customerName = (params.p_customer_name as string) || null;
-      const customerPhone = (params.p_customer_phone as string) || null;
+      let customerName = (params.p_customer_name as string)?.trim() || null;
+      let customerPhone = (params.p_customer_phone as string)?.trim() || null;
       const profileId = (params.p_profile_id as string) || (customerPhone ? `prof_${customerPhone.replace(/\D/g, "")}` : null);
+
+      if (profileId && (!customerName || !customerPhone)) {
+        const linkedProf = mockStore.profiles.find((p) => p.id === profileId);
+        if (linkedProf) {
+          if (!customerName && linkedProf.full_name) customerName = linkedProf.full_name;
+          if (!customerPhone && linkedProf.phone) customerPhone = linkedProf.phone;
+        }
+      }
 
       // 1. Idempotency Check
       const existing = mockStore.orders.find((o) => o.idempotency_key === idempotencyKey);
