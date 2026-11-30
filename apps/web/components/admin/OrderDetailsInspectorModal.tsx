@@ -21,6 +21,8 @@ import {
   ArrowRight,
   Edit2,
   Trash2,
+  User,
+  Phone,
 } from "lucide-react";
 
 interface OrderDetailsInspectorModalProps {
@@ -61,6 +63,10 @@ export const OrderDetailsInspectorModal: React.FC<OrderDetailsInspectorModalProp
           order_no: order.orderNo,
           table: order.tableLabel,
           zone: order.zone,
+          customer: {
+            name: order.customerName || "Guest",
+            phone: order.customerPhone || null,
+          },
           status: order.status,
           payment: {
             method: order.paymentMethod,
@@ -348,6 +354,44 @@ export const OrderDetailsInspectorModal: React.FC<OrderDetailsInspectorModalProp
                   Dine-In
                 </div>
                 <p className="text-[10px] text-[#8C6D53] dark:text-stone-500">Table QR</p>
+              </div>
+            </div>
+
+            {/* Customer Details (Admin Only: Name + Phone) */}
+            <div className="rounded-2xl border border-[#C9AE8B]/40 dark:border-stone-800 bg-[#F3E7D3]/60 dark:bg-[#201C19] p-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FAF4EB] dark:bg-stone-800 border border-[#C9AE8B]/40 dark:border-stone-700 text-[#B72E35] dark:text-[#F2C84B]">
+                  <User className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#725039] dark:text-stone-400">
+                    Customer Name
+                  </div>
+                  <div className="font-serif text-sm font-bold text-[#241F1C] dark:text-white truncate">
+                    {order.customerName || "Guest"}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FAF4EB] dark:bg-stone-800 border border-[#C9AE8B]/40 dark:border-stone-700 text-emerald-700 dark:text-emerald-400">
+                  <Phone className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#725039] dark:text-stone-400">
+                    Phone Number
+                  </div>
+                  {order.customerPhone ? (
+                    <a
+                      href={`tel:${order.customerPhone}`}
+                      className="font-mono text-xs font-bold text-[#241F1C] dark:text-white hover:text-[#B72E35] dark:hover:text-[#F2C84B] hover:underline"
+                    >
+                      {order.customerPhone}
+                    </a>
+                  ) : (
+                    <div className="font-mono text-xs text-[#8C6D53] dark:text-stone-500">—</div>
+                  )}
+                </div>
               </div>
             </div>
 

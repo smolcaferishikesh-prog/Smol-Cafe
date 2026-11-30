@@ -986,9 +986,16 @@ export const CashierDashboard: React.FC<CashierDashboardProps> = ({
                         {/* Table Number + Order Metadata + Edit Button */}
                         <div className="flex items-center justify-between gap-2 pt-0.5">
                           <div className="min-w-0">
-                            <h2 className="font-mono text-xl sm:text-2xl font-black text-[#241F1C] dark:text-white tracking-tight">
-                              Table {order.tableLabel}
-                            </h2>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h2 className="font-mono text-xl sm:text-2xl font-black text-[#241F1C] dark:text-white tracking-tight">
+                                Table {order.tableLabel}
+                              </h2>
+                              {order.guestName && (
+                                <span className="rounded-lg border border-[#C9AE8B]/40 bg-[#F3E7D3] dark:bg-stone-800 px-2 py-0.5 font-mono text-xs font-bold text-[#725039] dark:text-[#F3E7D3] truncate max-w-[160px]" title={order.guestName}>
+                                  {order.guestName}
+                                </span>
+                              )}
+                            </div>
                             <p className="font-mono text-[11px] sm:text-xs text-[#725039] dark:text-stone-400 flex items-center gap-1.5 mt-0.5" suppressHydrationWarning>
                               <span>Order #{order.orderNo}</span>
                               <span className="text-stone-300 dark:text-stone-600">•</span>
@@ -1247,34 +1254,17 @@ export const CashierDashboard: React.FC<CashierDashboardProps> = ({
                           </span>
                         </div>
 
-                        {/* Customer Identification Block */}
-                        <div className="rounded-2xl border border-[#C9AE8B]/30 dark:border-stone-800 bg-[#F3E7D3]/60 dark:bg-stone-900/60 p-3.5 space-y-2">
+                        {/* Customer Identification Block (Name ONLY — no phone) */}
+                        <div className="rounded-2xl border border-[#C9AE8B]/30 dark:border-stone-800 bg-[#F3E7D3]/60 dark:bg-stone-900/60 p-3.5">
                           <div className="flex items-center justify-between text-xs">
                             <div className="flex items-center gap-1.5 font-bold text-[#241F1C] dark:text-stone-200">
                               <UserCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                              <span className="truncate">{order.guestName}</span>
+                              <span className="truncate">{order.guestName || "Guest"}</span>
                             </div>
                             <div className="flex items-center gap-1 font-mono text-[11px] text-[#725039] dark:text-stone-400">
                               <Clock className="h-3.5 w-3.5 shrink-0" />
                               <span>Ready {readyTimeStr}</span>
                             </div>
-                          </div>
-
-                          <div className="flex items-center gap-2 pt-1 border-t border-[#C9AE8B]/20 dark:border-stone-800/80">
-                            <Phone className="h-3.5 w-3.5 text-[#8C6207] dark:text-[#F6AD55] shrink-0" />
-                            {order.guestPhone && order.guestPhone !== "—" ? (
-                              <a
-                                href={`tel:${order.guestPhone}`}
-                                className="font-mono text-xs font-bold text-[#8C6207] dark:text-[#F6AD55] hover:underline"
-                                title="Call customer"
-                              >
-                                {order.guestPhone}
-                              </a>
-                            ) : (
-                              <span className="font-mono text-xs text-stone-500 dark:text-stone-400">
-                                Direct / Walk-in Guest
-                              </span>
-                            )}
                           </div>
                         </div>
 

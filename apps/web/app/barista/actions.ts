@@ -30,7 +30,6 @@ export interface BaristaTicket {
   tableLabel: string;
   tableId: string;
   guestName?: string | null;
-  guestPhone?: string | null;
   status: OrderStatus;
   submittedAt: string | null;
   acceptedAt: string | null;
@@ -93,15 +92,27 @@ export async function fetchBaristaOrdersAction(): Promise<FetchBaristaOrdersResu
       .filter((it: { name_snapshot?: string | null; menu_item_id?: string | null }) => (!it.name_snapshot || it.name_snapshot === "Smol Item" || it.name_snapshot === "Artisanal Item") && it.menu_item_id)
       .map((it: { menu_item_id?: string | null }) => it.menu_item_id as string);
 
-    // 3. Parallelize Dining Tables & Menu Items lookup concurrently
-    const [tablesRes, dbMenuItemsRes] = await Promise.all([
+    const missingCustomerProfileIds = orders
+      .filter((o) => !(o as { customer_name?: string | null }).customer_name && o.customer_id)
+      .map((o) => o.customer_id as string);
+
+    // 3. Parallelize Dining Tables, Menu Items & Profile display_name lookup concurrently (never select phone)
+    const [tablesRes, dbMenuItemsRes, profilesRes] = await Promise.all([
       tableIds.length > 0
         ? supabase.from("dining_tables").select("id, label").in("id", tableIds)
         : Promise.resolve({ data: [] }),
       missingNameIds.length > 0
         ? supabase.from("menu_items").select("id, name").in("id", missingNameIds)
         : Promise.resolve({ data: [] }),
+      missingCustomerProfileIds.length > 0
+        ? supabase.from("profiles").select("id, display_name").in("id", missingCustomerProfileIds)
+        : Promise.resolve({ data: [] }),
     ]);
+
+    const profileNameMap = new Map<string, string>();
+    for (const p of profilesRes.data || []) {
+      if (p.display_name) profileNameMap.set(p.id, p.display_name.trim());
+    }
 
     const tableLabelMap = new Map<string, { label: string; tableId: string }>();
     const tableMap = new Map<string, string>();
@@ -162,14 +173,17 @@ export async function fetchBaristaOrdersAction(): Promise<FetchBaristaOrdersResu
       }
 
       const tableInfo = o.table_session_id ? tableLabelMap.get(o.table_session_id) : null;
+      const customerName =
+        (o as { customer_name?: string | null }).customer_name?.trim() ||
+        (o.customer_id ? profileNameMap.get(o.customer_id) : null) ||
+        null;
 
       tickets.push({
         id: o.id,
         orderNo: o.order_no,
         tableLabel: tableInfo?.label || "01",
         tableId: tableInfo?.tableId || "",
-        guestName: null,
-        guestPhone: null,
+        guestName: customerName,
         status: deriveStationStatus(dispatchedBeverageItems, o.status as OrderStatus),
         submittedAt: o.submitted_at || o.created_at,
         acceptedAt: o.accepted_at,
@@ -376,13 +390,24 @@ export async function fetchSingleBaristaTicketAction(
       return { success: false, reason: "NO_DISPATCHED_BEVERAGE_ITEMS" };
     }
 
+    let customerName: string | null = (o as { customer_name?: string | null }).customer_name?.trim() || null;
+    if (!customerName && o.customer_id) {
+      const { data: prof } = await supabase
+        .from("profiles")
+        .select("display_name")
+        .eq("id", o.customer_id)
+        .maybeSingle();
+      if (prof?.display_name) {
+        customerName = prof.display_name.trim() || null;
+      }
+    }
+
     const ticket: BaristaTicket = {
       id: o.id,
       orderNo: o.order_no,
       tableLabel,
       tableId,
-      guestName: null,
-      guestPhone: null,
+      guestName: customerName,
       status: deriveStationStatus(beverageItems, o.status as OrderStatus),
       submittedAt: o.submitted_at || o.created_at,
       acceptedAt: o.accepted_at,

@@ -113,6 +113,8 @@ export interface Order {
   location_id: string;
   table_session_id: string;
   customer_id: string | null;
+  customer_name?: string | null;
+  customer_phone?: string | null;
   customer_session_id?: string | null;
   verification_code?: string | null;
   order_no: number;

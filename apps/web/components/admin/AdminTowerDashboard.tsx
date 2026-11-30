@@ -2993,6 +2993,7 @@ export const AdminTowerDashboard: React.FC<AdminTowerProps> = ({ initialOverview
                         </th>
                         <th className="p-3.5">Order No</th>
                         <th className="p-3.5">Table &amp; Zone</th>
+                        <th className="p-3.5">Customer</th>
                         <th className="p-3.5">Items Summary</th>
                         <th className="p-3.5">Status</th>
                         <th className="p-3.5">Total</th>
@@ -3021,6 +3022,14 @@ export const AdminTowerDashboard: React.FC<AdminTowerProps> = ({ initialOverview
                           <td className="p-3.5">
                             <span className="text-[#8C6207] dark:text-[#F2C84B] font-bold">Table {o.tableLabel}</span>
                             <span className="block text-[10px] text-[#8C6D53] dark:text-stone-500">{o.zone}</span>
+                          </td>
+                          <td className="p-3.5">
+                            <span className="font-semibold text-[#241F1C] dark:text-white block truncate max-w-[130px]">
+                              {o.customerName || "Guest"}
+                            </span>
+                            <span className="block text-[10px] text-[#725039] dark:text-stone-400">
+                              {o.customerPhone || "—"}
+                            </span>
                           </td>
                           <td className="p-3.5 max-w-xs truncate text-[#5C4533] dark:text-stone-300 font-sans">
                             {o.items.join(", ")}
@@ -3124,7 +3133,7 @@ export const AdminTowerDashboard: React.FC<AdminTowerProps> = ({ initialOverview
 
                       {filteredOrders.length === 0 && (
                         <tr>
-                          <td colSpan={8} className="py-12 text-center text-xs font-mono text-[#725039] dark:text-stone-400">
+                          <td colSpan={9} className="py-12 text-center text-xs font-mono text-[#725039] dark:text-stone-400">
                             No orders found matching the filter or search query.
                           </td>
                         </tr>

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Coffee, X, Clock, Check, Sparkles } from "lucide-react";
+import { Coffee, X, Clock, Check, Sparkles, User } from "lucide-react";
 import type { BaristaTicket } from "@/app/barista/actions";
 import type { OrderStatus } from "@smol-cafe/db";
 
@@ -110,7 +110,7 @@ export const BaristaTicketCard: React.FC<BaristaTicketCardProps> = ({
             <span className="font-mono text-sm font-bold text-[#725039] dark:text-[#C9AE8B]">
               #{ticket.orderNo || ticket.id.slice(-4)}
             </span>
-            <span className="rounded-xl border border-[#B72E35]/40 bg-[#B72E35]/15 dark:bg-[#B72E35]/25 px-2.5 py-0.5 font-mono text-xs font-black uppercase text-[#B72E35] dark:text-[#FF6B6B]">
+            <span className="rounded-xl border border-[#B72E35]/40 bg-[#B72E35]/15 dark:bg-[#B72E35]/25 px-2.5 py-0.5 font-mono text-xs font-black uppercase text-[#B72E35] dark:text-[#FF6B6B] whitespace-nowrap">
               TABLE {ticket.tableLabel}
             </span>
           </div>
@@ -146,6 +146,14 @@ export const BaristaTicketCard: React.FC<BaristaTicketCardProps> = ({
             <span>{isCompleted ? `${elapsedMinutes}m brew` : `${elapsedMinutes}m ago`}</span>
           </div>
         </div>
+
+        {/* Customer Name Pill (Name ONLY — no phone) */}
+        {ticket.guestName && (
+          <div className="mt-2 flex items-center gap-1.5 rounded-xl border border-[#C9AE8B]/30 dark:border-white/10 bg-[#F3E7D3]/60 dark:bg-stone-900/70 px-2.5 py-1.5 text-xs font-mono text-[#241F1C] dark:text-[#F3E7D3]">
+            <User className="h-3.5 w-3.5 text-[#B72E35] dark:text-[#FF6B6B] shrink-0" />
+            <span className="font-bold truncate">{ticket.guestName}</span>
+          </div>
+        )}
 
         {/* Special Instructions (e.g. less sugar, extra hot, oat milk) */}
         {ticket.instructions && (

@@ -204,6 +204,9 @@ export type Database = {
           id?: string;
           location_id: string;
           table_session_id?: string | null;
+          customer_id?: string | null;
+          customer_name?: string | null;
+          customer_phone?: string | null;
           order_no: number;
           status?: OrderStatus | string;
           service_mode?: string;
@@ -222,6 +225,9 @@ export type Database = {
           id?: string;
           location_id?: string;
           table_session_id?: string | null;
+          customer_id?: string | null;
+          customer_name?: string | null;
+          customer_phone?: string | null;
           order_no?: number;
           status?: OrderStatus | string;
           service_mode?: string;
