@@ -21,6 +21,7 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
 
 export const PushNotificationToggle: React.FC<PushNotificationToggleProps> = ({ role }) => {
   const [isSupported, setIsSupported] = useState(false);
+  const [isInsecureHttp, setIsInsecureHttp] = useState(false);
   const [permission, setPermission] = useState<NotificationPermission>("default");
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -28,8 +29,14 @@ export const PushNotificationToggle: React.FC<PushNotificationToggleProps> = ({ 
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const checkExistingSubscription = useCallback(async () => {
+    if (typeof window === "undefined") return;
+
+    if (!window.isSecureContext) {
+      setIsInsecureHttp(true);
+      return;
+    }
+
     if (
-      typeof window === "undefined" ||
       !("serviceWorker" in navigator) ||
       !("PushManager" in window) ||
       !("Notification" in window)
@@ -164,6 +171,27 @@ export const PushNotificationToggle: React.FC<PushNotificationToggleProps> = ({ 
     }
   };
 
+  if (!isSupported && isInsecureHttp) {
+    return (
+      <div className="relative flex items-center shrink-0">
+        <button
+          type="button"
+          onClick={() => showTempMessage("Push alerts require HTTPS (open via https:// or deployed URL)")}
+          className="flex h-7 sm:h-8 items-center gap-1 rounded-full border border-amber-400/60 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/40 px-2 text-[10.5px] font-mono font-bold text-amber-800 dark:text-amber-300 cursor-pointer shrink-0"
+          title="Background Push Alerts require HTTPS"
+        >
+          <BellOff className="h-3.5 w-3.5 shrink-0" />
+          <span>HTTPS</span>
+        </button>
+        {statusMessage && (
+          <div className="absolute right-0 top-full mt-2 z-50 whitespace-nowrap rounded-xl border border-[#C9AE8B]/50 dark:border-stone-700 bg-[#241F1C] dark:bg-stone-800 px-3 py-1.5 text-[11px] font-mono font-bold text-[#FAF4EB] shadow-lg">
+            {statusMessage}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   if (!isSupported) return null;
 
   return (
@@ -182,6 +210,7 @@ export const PushNotificationToggle: React.FC<PushNotificationToggleProps> = ({ 
             ) : (
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
             )}
+            <span className="lg:hidden">Alerts</span>
             <span className="hidden lg:inline">Alerts Active</span>
           </button>
 
@@ -197,6 +226,7 @@ export const PushNotificationToggle: React.FC<PushNotificationToggleProps> = ({ 
             ) : (
               <Send className="h-3 w-3 text-[#B72E35] dark:text-[#F2C84B] shrink-0" />
             )}
+            <span className="sm:hidden">Test</span>
             <span className="hidden sm:inline">Test Alert</span>
           </button>
         </>
@@ -223,6 +253,9 @@ export const PushNotificationToggle: React.FC<PushNotificationToggleProps> = ({ 
           ) : (
             <BellRing className="h-3.5 w-3.5 shrink-0 animate-pulse" />
           )}
+          <span className="sm:hidden">
+            {permission === "denied" ? "Blocked" : "Alerts"}
+          </span>
           <span className="hidden sm:inline">
             {permission === "denied" ? "Alerts Blocked" : "Enable Background Alerts"}
           </span>
