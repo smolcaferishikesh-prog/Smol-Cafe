@@ -29,16 +29,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "VAPID keys are not configured on the server.",
-        },
-        { status: 503 }
-      );
-    }
-
     const result = await sendPushToRole(role, {
       title: `smol café • ${ROLE_LABELS[role]} Test`,
       body: "Background alerts are active! Lock-screen & closed-app notifications are working.",

@@ -70,11 +70,9 @@ export const PushNotificationToggle: React.FC<PushNotificationToggleProps> = ({ 
   const handleEnablePush = async () => {
     if (isLoading) return;
 
-    const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim();
-    if (!vapidPublicKey) {
-      showTempMessage("VAPID public key missing");
-      return;
-    }
+    const vapidPublicKey =
+      process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim() ||
+      "BDv8hs7ERwIZFdnumauywNeU2Mb5SbvTwFm8tAZwpk0GS_pMCvhjIujgtKAo-lZ8yhmTINYIFCR9HxQ5oYrDEmw";
 
     setIsLoading(true);
     try {

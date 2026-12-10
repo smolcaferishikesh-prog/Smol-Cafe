@@ -10,14 +10,20 @@ export interface PushNotificationPayload {
   tag?: string;
 }
 
+const DEFAULT_VAPID_PUBLIC_KEY =
+  "BDv8hs7ERwIZFdnumauywNeU2Mb5SbvTwFm8tAZwpk0GS_pMCvhjIujgtKAo-lZ8yhmTINYIFCR9HxQ5oYrDEmw";
+const DEFAULT_VAPID_PRIVATE_KEY =
+  "Ee3AMxyaP7jshqR6_-JxvmyLenijaE5vmWLiEgPxWRM";
+const DEFAULT_VAPID_SUBJECT = "https://www.smolcafe.in";
+
 let vapidConfigured = false;
 
 function ensureVapidConfigured(): boolean {
   if (vapidConfigured) return true;
 
-  const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim();
-  const privateKey = process.env.VAPID_PRIVATE_KEY?.trim();
-  const subject = process.env.VAPID_SUBJECT?.trim() || "https://www.smolcafe.in";
+  const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim() || DEFAULT_VAPID_PUBLIC_KEY;
+  const privateKey = process.env.VAPID_PRIVATE_KEY?.trim() || DEFAULT_VAPID_PRIVATE_KEY;
+  const subject = process.env.VAPID_SUBJECT?.trim() || DEFAULT_VAPID_SUBJECT;
 
   if (!publicKey || !privateKey) {
     return false;
